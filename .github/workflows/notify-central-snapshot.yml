@@ -1,0 +1,32 @@
+name: Notify Central ecosystem snapshot
+
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.repository_owner == 'deyve55' && (github.event_name != 'pull_request_target' || github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch a metadata refresh
+        env:
+          GH_TOKEN: ${{ secrets.AQUA_SNAPSHOT_DISPATCH_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::AQUA_SNAPSHOT_DISPATCH_TOKEN is missing"
+            exit 1
+          fi
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg event "$EVENT" \
+            --arg sha "$GITHUB_SHA" --arg id "$GITHUB_REPOSITORY_ID" \
+            '{event_type: "aqua-repo-updated", client_payload: {repository: $repo, repository_id: $id, event: $event, sha: $sha}}' |
+            gh api --method POST repos/deyve55/Central-orchestration-/dispatches --input -
